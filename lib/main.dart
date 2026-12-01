@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:rewindpay/core/services/supabase_service.dart';
@@ -13,12 +14,15 @@ import 'package:rewindpay/screens/qr_scanner_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  debugPrint('[STARTUP] Binding initialized');
   try {
     await dotenv.load(fileName: '.env');
-  } catch (_) {
-    // Fallback gracefully if .env is not bundled
+    debugPrint('[STARTUP] Environment loaded');
+  } catch (e, st) {
+    debugPrint('[STARTUP] Environment load failed: $e\n$st');
   }
-  await SupabaseService.instance.initialize();
+  unawaited(SupabaseService.instance.initialize());
+  debugPrint('[STARTUP] runApp called');
   runApp(const RewindPayApp());
 }
 
@@ -70,6 +74,7 @@ class RewindPayApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    debugPrint('[STARTUP] Initial screen loaded');
     return MaterialApp(
       title: 'RewindPay',
       debugShowCheckedModeBanner: false,

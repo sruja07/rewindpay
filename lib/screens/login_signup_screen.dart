@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../services/auth_service.dart';
@@ -8,9 +9,11 @@ import '../widgets/rewindpay_logo.dart';
 /// Authentication screen supporting Login and Signup modes in one view.
 ///
 /// Users can toggle between "Login" and "Create Account" without leaving the
-/// screen. All input is validated before a simulated auth call is made. On
-/// success the user is navigated to the home dashboard via pushReplacement so
-/// they cannot return to the auth screens with the back button.
+/// screen. All input is validated before a real Supabase Auth call is made.
+/// On success the user is navigated to the home dashboard via pushReplacement so
+/// they cannot return to the auth screens with the back button. When email
+/// confirmation is required the user is guided to verify their address instead
+/// of entering the dashboard with an incomplete session.
 class LoginSignupScreen extends StatefulWidget {
   const LoginSignupScreen({super.key, this.initialIsLoginMode = true});
 
@@ -144,20 +147,19 @@ class _LoginSignupScreenState extends State<LoginSignupScreen> {
     setState(() => _isLoading = true);
     try {
       final identifier = _identifierController.text.trim();
-      final ok = await AuthService.login(
+      final result = await AuthService.login(
         identifier: identifier,
         password: _loginPasswordController.text,
       );
-      if (mounted) {
-        if (ok) {
-          _showSuccess('Welcome back!');
-          Navigator.of(context).pushReplacementNamed(
-            '/home',
-            arguments: identifier,
-          );
-        } else {
-          _showError('Login failed. Please try again.');
-        }
+      if (!mounted) return;
+      if (result.success) {
+        _showSuccess('Welcome back!');
+        Navigator.of(context).pushReplacementNamed(
+          '/home',
+          arguments: identifier,
+        );
+      } else {
+        _showError(_presentableError(result));
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -169,22 +171,27 @@ class _LoginSignupScreenState extends State<LoginSignupScreen> {
     setState(() => _isLoading = true);
     try {
       final fullName = _nameController.text.trim();
-      final ok = await AuthService.signup(
+      final result = await AuthService.signup(
         fullName: fullName,
         mobile: _mobileController.text.trim(),
         email: _emailController.text.trim(),
         password: _signupPasswordController.text,
       );
-      if (mounted) {
-        if (ok) {
+      if (!mounted) return;
+
+      if (result.success) {
+        if (result.requiresEmailConfirmation) {
+          // Account exists but has no session yet: do NOT enter the dashboard.
+          await _showVerifyEmailDialog(_emailController.text.trim());
+        } else {
           _showSuccess('Account created successfully');
           Navigator.of(context).pushReplacementNamed(
             '/home',
             arguments: fullName,
           );
-        } else {
-          _showError('Signup failed. Please try again.');
         }
+      } else {
+        _showError(_presentableError(result));
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -202,22 +209,67 @@ class _LoginSignupScreenState extends State<LoginSignupScreen> {
     if (mounted && resetEmail != null && resetEmail.isNotEmpty) {
       setState(() => _isLoading = true);
       try {
-        final ok = await AuthService.resetPassword(email: resetEmail);
-        if (mounted) {
-          setState(() => _isLoading = false);
-          if (ok) {
-            _showSuccess('Reset link sent to $resetEmail');
-          } else {
-            _showError('Could not send reset link. Please try again.');
-          }
+        final result = await AuthService.resetPassword(email: resetEmail);
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        if (result.success) {
+          _showSuccess('Reset link sent to $resetEmail');
+        } else {
+          _showError(_presentableError(result));
         }
-      } catch (_) {
-        if (mounted) {
-          setState(() => _isLoading = false);
-          _showError('Could not send reset link. Please try again.');
-        }
+      } finally {
+        if (mounted) setState(() => _isLoading = false);
       }
     }
+  }
+
+  /// Builds the message shown to the user. In development the sanitized backend
+  /// detail is appended so real failures can be diagnosed; production shows
+  /// only the friendly message.
+  String _presentableError(AuthResult result) {
+    final detail = result.debugDetail;
+    if (kDebugMode && detail != null && detail.trim().isNotEmpty) {
+      return '${result.message}\n($detail)';
+    }
+    return result.message;
+  }
+
+  Future<void> _showVerifyEmailDialog(String email) async {
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          'Verify your email',
+          style: TextStyle(
+            color: AppColors.text,
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+          ),
+        ),
+        content: Text(
+          'We sent a confirmation link to $email. Please confirm your address, '
+          'then log in to continue.',
+          style: const TextStyle(
+            color: AppColors.secondaryText,
+            fontSize: 14,
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text(
+              'OK',
+              style: TextStyle(
+                color: AppColors.primaryViolet,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showSuccess(String message) {

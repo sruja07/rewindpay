@@ -42,78 +42,14 @@ class MockDashboardRepository implements DashboardRepository {
       ValueNotifier<List<AppNotificationItem>>(const []);
 
   static UserProfileState _defaultProfile() => const UserProfileState(
-        displayName: 'Lakshmi',
-        accountHandle: 'lakshmi@rewindpay.demo',
+        displayName: 'User',
+        accountHandle: '',
+        sandboxBalance: 0.0,
       );
 
-  static List<PaymentTransaction> _initialTransactions() => const [
-        PaymentTransaction(
-          id: 'tx-1',
-          recipient: 'Coffee Shop',
-          upiId: 'coffeeshop@okaxis',
-          amountInr: 240,
-          dateLabel: 'Today, 10:15 AM',
-          purpose: 'Morning coffee',
-          status: TransactionRiskStatus.safe,
-        ),
-        PaymentTransaction(
-          id: 'tx-2',
-          recipient: 'Rahul',
-          upiId: 'rahul.k@okicici',
-          amountInr: 1200,
-          dateLabel: 'Yesterday, 6:40 PM',
-          purpose: 'Dinner split',
-          status: TransactionRiskStatus.safe,
-        ),
-        PaymentTransaction(
-          id: 'tx-3',
-          recipient: 'Unknown Recipient',
-          upiId: 'urgent.desk99@ybl',
-          amountInr: 25000,
-          dateLabel: '2 days ago',
-          purpose: 'Unverified KYC update request',
-          status: TransactionRiskStatus.reviewed,
-        ),
-        PaymentTransaction(
-          id: 'tx-4',
-          recipient: 'BESCOM Utility',
-          upiId: 'bescom.bill@sbi',
-          amountInr: 1850,
-          dateLabel: '4 days ago',
-          purpose: 'Electricity bill',
-          status: TransactionRiskStatus.protected,
-        ),
-        PaymentTransaction(
-          id: 'tx-5',
-          recipient: 'Instant Loan Desk',
-          upiId: 'fastloan.verify@ibl',
-          amountInr: 15000,
-          dateLabel: 'Last week',
-          purpose: 'Processing fee demand',
-          status: TransactionRiskStatus.cancelled,
-        ),
-      ];
+  static List<PaymentTransaction> _initialTransactions() => const [];
 
-  static List<TrustedContact> _initialContacts() => const [
-        TrustedContact(
-          id: 'tc-1',
-          name: 'Meera Nair',
-          phone: '+91 98450 11223',
-          relationship: 'Sister',
-        ),
-        TrustedContact(
-          id: 'tc-2',
-          name: 'Arjun Rao',
-          phone: '+91 99001 44556',
-          relationship: 'Friend',
-        ),
-        TrustedContact(
-          id: 'tc-3',
-          name: 'Suresh Kumar',
-          phone: '+91 97412 88990',
-          relationship: 'Parent',
-        ),
-      ];
+  static List<TrustedContact> _initialContacts() => const [];
 
   void _resetData() {
     _profile.value = _defaultProfile();
@@ -215,13 +151,6 @@ class MockDashboardRepository implements DashboardRepository {
   @override
   void addSandboxTransaction(PaymentTransaction transaction) {
     _transactions.value = [transaction, ..._transactions.value];
-    if (transaction.status != TransactionRiskStatus.cancelled &&
-        !transaction.isOnSafetyHold) {
-      final updatedBalance =
-          (_profile.value.sandboxBalance - transaction.amountInr)
-              .clamp(0.0, double.infinity);
-      _profile.value = _profile.value.copyWith(sandboxBalance: updatedBalance);
-    }
   }
 
   @override

@@ -8,16 +8,20 @@ class SupabaseConfig {
   const SupabaseConfig._();
 
   static String get url {
-    final envUrl = dotenv.env['SUPABASE_URL']?.trim();
-    if (envUrl != null && envUrl.isNotEmpty) return envUrl;
+    if (dotenv.isInitialized) {
+      final envUrl = dotenv.env['SUPABASE_URL']?.trim();
+      if (envUrl != null && envUrl.isNotEmpty) return envUrl;
+    }
     return const String.fromEnvironment('SUPABASE_URL');
   }
 
   static String get publishableKey {
-    final envPub = dotenv.env['SUPABASE_PUBLISHABLE_KEY']?.trim();
-    if (envPub != null && envPub.isNotEmpty) return envPub;
-    final envAnon = dotenv.env['SUPABASE_ANON_KEY']?.trim();
-    if (envAnon != null && envAnon.isNotEmpty) return envAnon;
+    if (dotenv.isInitialized) {
+      final envPub = dotenv.env['SUPABASE_PUBLISHABLE_KEY']?.trim();
+      if (envPub != null && envPub.isNotEmpty) return envPub;
+      final envAnon = dotenv.env['SUPABASE_ANON_KEY']?.trim();
+      if (envAnon != null && envAnon.isNotEmpty) return envAnon;
+    }
     const definePub = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
     if (definePub.isNotEmpty) return definePub;
     return const String.fromEnvironment('SUPABASE_ANON_KEY');
