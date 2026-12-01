@@ -65,7 +65,7 @@ class ProtectionStatusCard extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         const Text(
-                          'RewindPay Protection',
+                          'Stay Safe While You Pay',
                           style: TextStyle(
                             color: AppColors.text,
                             fontSize: 15.5,

@@ -12,14 +12,16 @@ import '../widgets/rewindpay_logo.dart';
 /// success the user is navigated to the home dashboard via pushReplacement so
 /// they cannot return to the auth screens with the back button.
 class LoginSignupScreen extends StatefulWidget {
-  const LoginSignupScreen({super.key});
+  const LoginSignupScreen({super.key, this.initialIsLoginMode = true});
+
+  final bool initialIsLoginMode;
 
   @override
   State<LoginSignupScreen> createState() => _LoginSignupScreenState();
 }
 
 class _LoginSignupScreenState extends State<LoginSignupScreen> {
-  bool _isLoginMode = true;
+  late bool _isLoginMode = widget.initialIsLoginMode;
   bool _isLoading = false;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;

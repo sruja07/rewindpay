@@ -79,10 +79,16 @@ class _HomeDashboardState extends State<HomeDashboard> {
           children: [
             _DashboardHomeView(
               repository: widget._repository,
+              isDemoMode: widget.userLabel == null,
+              onLoginTap: () => Navigator.of(context)
+                  .pushNamed('/get-started', arguments: true),
+              onRegisterTap: () => Navigator.of(context)
+                  .pushNamed('/get-started', arguments: false),
               onNotificationsTap: _openNotifications,
               onProtectionCardTap: () => setState(() => _selectedIndex = 2),
               onSendMoneyTap: _openPaymentScreen,
               onScanPayTap: _openScanPayScreen,
+              onCheckBalanceTap: _openCheckBalance,
               onTrustedContactsTap: _openTrustedContacts,
               onHistoryTap: _openTransactionHistory,
               onSafetyTipTap: () => setState(() => _selectedIndex = 2),
@@ -117,20 +123,28 @@ class _HomeDashboardState extends State<HomeDashboard> {
 class _DashboardHomeView extends StatelessWidget {
   const _DashboardHomeView({
     required this.repository,
+    required this.isDemoMode,
+    required this.onLoginTap,
+    required this.onRegisterTap,
     required this.onNotificationsTap,
     required this.onProtectionCardTap,
     required this.onSendMoneyTap,
     required this.onScanPayTap,
+    required this.onCheckBalanceTap,
     required this.onTrustedContactsTap,
     required this.onHistoryTap,
     required this.onSafetyTipTap,
   });
 
   final DashboardRepository repository;
+  final bool isDemoMode;
+  final VoidCallback onLoginTap;
+  final VoidCallback onRegisterTap;
   final VoidCallback onNotificationsTap;
   final VoidCallback onProtectionCardTap;
   final VoidCallback onSendMoneyTap;
   final VoidCallback onScanPayTap;
+  final VoidCallback onCheckBalanceTap;
   final VoidCallback onTrustedContactsTap;
   final VoidCallback onHistoryTap;
   final VoidCallback onSafetyTipTap;
@@ -151,6 +165,9 @@ class _DashboardHomeView extends StatelessWidget {
                 builder: (context, alerts, _) {
                   return DashboardHeader(
                     firstName: profile.firstName,
+                    isDemoMode: isDemoMode,
+                    onLoginTap: onLoginTap,
+                    onRegisterTap: onRegisterTap,
                     onNotificationsTap: onNotificationsTap,
                     hasUnreadNotifications: alerts.isNotEmpty,
                   );
@@ -171,8 +188,10 @@ class _DashboardHomeView extends StatelessWidget {
                     QuickActionsRow(
                       onSendMoneyTap: onSendMoneyTap,
                       onScanPayTap: onScanPayTap,
+                      onCheckBalanceTap: onCheckBalanceTap,
                       onTrustedContactsTap: onTrustedContactsTap,
                       onHistoryTap: onHistoryTap,
+                      onNotificationsTap: onNotificationsTap,
                     ),
                     const SizedBox(height: 24),
                     Row(

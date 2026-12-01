@@ -99,6 +99,16 @@ class PaymentTransaction {
     required this.purpose,
     required this.status,
     this.isSandbox = true,
+    this.timestamp,
+    this.riskScore,
+    this.riskCategory,
+    this.triggeredSignals = const [],
+    this.riskExplanation,
+    this.analyzedAt,
+    this.qrVerificationSummary,
+    this.safetyActionTaken,
+    this.trustedContactAlertTriggered = false,
+    this.isOnSafetyHold = false,
   });
 
   final String id;
@@ -109,6 +119,18 @@ class PaymentTransaction {
   final String purpose;
   final TransactionRiskStatus status;
   final bool isSandbox;
+  final DateTime? timestamp;
+  final int? riskScore;
+  final String? riskCategory;
+  final List<String> triggeredSignals;
+  final String? riskExplanation;
+  final DateTime? analyzedAt;
+  final String? qrVerificationSummary;
+  final String? safetyActionTaken;
+  final bool trustedContactAlertTriggered;
+  final bool isOnSafetyHold;
+
+  int get amount => amountInr;
 
   /// Formats integer INR amounts with Indian/standard grouping (e.g. ₹25,000).
   String get formattedAmount => formatInrAmount(amountInr);

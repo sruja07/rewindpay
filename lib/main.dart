@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:rewindpay/core/services/supabase_service.dart';
 import 'package:rewindpay/theme/app_theme.dart';
-import 'package:rewindpay/screens/welcome_screen.dart';
 import 'package:rewindpay/screens/login_signup_screen.dart';
 import 'package:rewindpay/screens/home_dashboard.dart';
 import 'package:rewindpay/screens/payment_screen.dart';
@@ -10,7 +11,14 @@ import 'package:rewindpay/screens/notifications_screen.dart';
 import 'package:rewindpay/screens/check_balance_screen.dart';
 import 'package:rewindpay/screens/qr_scanner_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await dotenv.load(fileName: '.env');
+  } catch (_) {
+    // Fallback gracefully if .env is not bundled
+  }
+  await SupabaseService.instance.initialize();
   runApp(const RewindPayApp());
 }
 
@@ -20,8 +28,10 @@ class RewindPayApp extends StatelessWidget {
   static Route<dynamic>? onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
       case '/get-started':
+        final isLogin =
+            settings.arguments is bool ? settings.arguments as bool : true;
         return MaterialPageRoute(
-          builder: (context) => const LoginSignupScreen(),
+          builder: (context) => LoginSignupScreen(initialIsLoginMode: isLogin),
         );
 
       case '/home':
@@ -37,7 +47,7 @@ class RewindPayApp extends StatelessWidget {
         return MaterialPageRoute(builder: (context) => PaymentScreen());
 
       case '/scan':
-        return MaterialPageRoute(builder: (context) => const QrScannerScreen());
+        return MaterialPageRoute(builder: (context) => QrScannerScreen());
 
       case '/trusted-contacts':
         return MaterialPageRoute(builder: (context) => TrustedContactsScreen());
@@ -64,7 +74,7 @@ class RewindPayApp extends StatelessWidget {
       title: 'RewindPay',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
-      home: const WelcomeScreen(),
+      home: HomeDashboard(),
       onGenerateRoute: onGenerateRoute,
     );
   }

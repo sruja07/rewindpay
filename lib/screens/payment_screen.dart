@@ -1,18 +1,30 @@
 import 'package:flutter/material.dart';
 import '../models/dashboard_models.dart';
+import '../models/risk_analysis_result.dart';
+import '../models/risk_signal.dart';
 import '../services/dashboard_repository.dart';
+import '../services/payment_risk_engine.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_text_field.dart';
 import '../widgets/gradient_button.dart';
+import 'payment_safety_check_screen.dart';
 
 /// Sandbox Payment Check screen for evaluating a payment before sending.
 class PaymentScreen extends StatefulWidget {
   PaymentScreen({
     super.key,
     DashboardRepository? repository,
+    this.initialRecipient,
+    this.initialPurpose,
+    this.isQrPayment = false,
+    this.qrMetadata,
   }) : _repository = repository ?? MockDashboardRepository.instance;
 
   final DashboardRepository _repository;
+  final String? initialRecipient;
+  final String? initialPurpose;
+  final bool isQrPayment;
+  final QrPaymentMetadata? qrMetadata;
 
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
@@ -23,6 +35,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
   final TextEditingController _recipientController = TextEditingController();
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _purposeController = TextEditingController();
+  bool _reportedScamContext = false;
+  bool _reportedRemoteAccess = false;
+  bool _isSubmitting = false;
 
   static const List<String> _quickPurposes = [
     'Coffee & Snacks',
@@ -30,6 +45,19 @@ class _PaymentScreenState extends State<PaymentScreen> {
     'Utility Bill',
     'Urgent KYC / Verification',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialRecipient != null &&
+        widget.initialRecipient!.trim().isNotEmpty) {
+      _recipientController.text = widget.initialRecipient!.trim();
+    }
+    if (widget.initialPurpose != null &&
+        widget.initialPurpose!.trim().isNotEmpty) {
+      _purposeController.text = widget.initialPurpose!.trim();
+    }
+  }
 
   @override
   void dispose() {
@@ -71,210 +99,57 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return null;
   }
 
-  List<String> _evaluateRiskSignals({
-    required String recipient,
-    required int amount,
-    required String purpose,
-  }) {
-    final signals = <String>[];
-    final combined = '${recipient.toLowerCase()} ${purpose.toLowerCase()}';
-
-    if (amount >= 10000) {
-      signals.add('High transfer amount (₹$amount) flagged for pause-and-verify.');
-    }
-    const urgencyKeywords = [
-      'urgent',
-      'kyc',
-      'suspend',
-      'block',
-      'refund',
-      'lottery',
-      'prize',
-      'loan',
-      'fee',
-      'verify',
-      'unknown',
-    ];
-    for (final keyword in urgencyKeywords) {
-      if (combined.contains(keyword)) {
-        signals.add(
-          'Urgency or social-engineering phrase detected ("$keyword").',
-        );
-        break;
-      }
-    }
-    return signals;
-  }
-
   Future<void> _handleContinue() async {
+    if (_isSubmitting) return;
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
+    setState(() => _isSubmitting = true);
 
     final recipient = _recipientController.text.trim();
     final amount = int.parse(_amountController.text.replaceAll(',', '').trim());
     final purpose = _purposeController.text.trim();
 
-    final signals = _evaluateRiskSignals(
+    final request = PaymentRiskRequest(
       recipient: recipient,
       amount: amount,
-      purpose: purpose,
+      note: purpose,
+      isQrPayment: widget.isQrPayment,
+      qrMetadata: widget.qrMetadata,
+      userReportedScamContext: _reportedScamContext,
+      userReportedRemoteAccess: _reportedRemoteAccess,
     );
-    final isFlagged = signals.isNotEmpty;
 
-    final decision = await showModalBottomSheet<TransactionRiskStatus>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    final flowResult = await Navigator.of(context).push<PaymentSafetyFlowResult>(
+      MaterialPageRoute(
+        builder: (_) => PaymentSafetyCheckScreen(
+          request: request,
+          history: widget._repository.transactions.value,
+          trustedContacts: widget._repository.trustedContacts.value,
+        ),
       ),
-      builder: (sheetContext) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            24,
-            20,
-            24,
-            24 + MediaQuery.of(sheetContext).viewInsets.bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.cardBorder,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: isFlagged
-                          ? AppColors.warningAmberBg
-                          : AppColors.safeGreenBg,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(
-                      isFlagged
-                          ? Icons.warning_amber_rounded
-                          : Icons.verified_user_rounded,
-                      color: isFlagged
-                          ? AppColors.warningAmber
-                          : AppColors.safeGreen,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isFlagged
-                              ? 'Pause & Verify Signals'
-                              : 'Sandbox Check Complete',
-                          style: const TextStyle(
-                            color: AppColors.text,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'To: $recipient • ₹$amount',
-                          style: const TextStyle(
-                            color: AppColors.secondaryText,
-                            fontSize: 13.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              if (isFlagged) ...[
-                for (final signal in signals)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(
-                          Icons.info_outline_rounded,
-                          size: 18,
-                          color: AppColors.warningAmber,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            signal,
-                            style: const TextStyle(
-                              color: AppColors.text,
-                              fontSize: 13.5,
-                              height: 1.4,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ] else
-                const Text(
-                  'No urgency or suspicious patterns were detected in this sandbox check.',
-                  style: TextStyle(
-                    color: AppColors.secondaryText,
-                    fontSize: 14,
-                    height: 1.45,
-                  ),
-                ),
-              const SizedBox(height: 20),
-              GradientPrimaryButton(
-                label: isFlagged
-                    ? 'Mark Reviewed (Sandbox)'
-                    : 'Confirm Sandbox Payment',
-                onPressed: () {
-                  Navigator.of(sheetContext).pop(
-                    isFlagged
-                        ? TransactionRiskStatus.reviewed
-                        : TransactionRiskStatus.safe,
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                height: 46,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.deepPurple,
-                    side: const BorderSide(color: AppColors.cardBorder),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  onPressed: () => Navigator.of(sheetContext)
-                      .pop(TransactionRiskStatus.cancelled),
-                  child: const Text(
-                    'Cancel Payment',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
     );
 
-    if (!mounted || decision == null) return;
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+    if (flowResult == null) return;
+
+    final analysis = flowResult.analysis;
+    final outcome = flowResult.outcome;
+
+    final status = switch (outcome) {
+      PaymentSafetyOutcome.cancelled => TransactionRiskStatus.cancelled,
+      PaymentSafetyOutcome.held => TransactionRiskStatus.cancelled,
+      PaymentSafetyOutcome.confirmed =>
+        analysis.level == RiskLevel.low
+            ? TransactionRiskStatus.safe
+            : TransactionRiskStatus.reviewed,
+    };
+
+    final actionLabel = switch (outcome) {
+      PaymentSafetyOutcome.cancelled => 'Cancelled',
+      PaymentSafetyOutcome.held => 'Safety Hold',
+      PaymentSafetyOutcome.confirmed => 'Confirmed (Sandbox)',
+    };
 
     final tx = PaymentTransaction(
       id: 'tx-${DateTime.now().millisecondsSinceEpoch}',
@@ -283,22 +158,37 @@ class _PaymentScreenState extends State<PaymentScreen> {
           ? recipient
           : '${recipient.toLowerCase().replaceAll(' ', '')}@sandbox',
       amountInr: amount,
-      dateLabel: 'Just now (Sandbox)',
+      dateLabel: outcome == PaymentSafetyOutcome.held
+          ? 'On Safety Hold'
+          : 'Just now (Sandbox)',
       purpose: purpose,
-      status: decision,
+      status: status,
+      timestamp: analysis.analyzedAt,
+      riskScore: analysis.score,
+      riskCategory: analysis.level.label,
+      triggeredSignals:
+          analysis.signals.map((s) => s.title).toList(growable: false),
+      riskExplanation: analysis.explanations.join(' '),
+      analyzedAt: analysis.analyzedAt,
+      qrVerificationSummary: analysis.qrVerificationSummary,
+      safetyActionTaken: actionLabel,
+      trustedContactAlertTriggered: analysis.trustedContactAlert.triggered,
+      isOnSafetyHold: outcome == PaymentSafetyOutcome.held,
     );
     widget._repository.addSandboxTransaction(tx);
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          decision == TransactionRiskStatus.cancelled
+          outcome == PaymentSafetyOutcome.cancelled
               ? 'Sandbox payment to $recipient cancelled.'
-              : 'Sandbox payment recorded as ${decision.label}.',
+              : outcome == PaymentSafetyOutcome.held
+                  ? 'Payment placed on Safety Hold (Score: ${analysis.score}/100).'
+                  : 'Sandbox payment recorded as ${status.label} (Score: ${analysis.score}/100).',
         ),
-        backgroundColor: decision == TransactionRiskStatus.cancelled
-            ? AppColors.deepPurple
-            : AppColors.safeGreen,
+        backgroundColor: outcome == PaymentSafetyOutcome.confirmed
+            ? AppColors.safeGreen
+            : AppColors.deepPurple,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),

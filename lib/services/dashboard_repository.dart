@@ -215,7 +215,8 @@ class MockDashboardRepository implements DashboardRepository {
   @override
   void addSandboxTransaction(PaymentTransaction transaction) {
     _transactions.value = [transaction, ..._transactions.value];
-    if (transaction.status != TransactionRiskStatus.cancelled) {
+    if (transaction.status != TransactionRiskStatus.cancelled &&
+        !transaction.isOnSafetyHold) {
       final updatedBalance =
           (_profile.value.sandboxBalance - transaction.amountInr)
               .clamp(0.0, double.infinity);
