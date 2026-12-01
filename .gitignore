@@ -1,0 +1,84 @@
+# ==============================
+# Miscellaneous
+# ==============================
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# ==============================
+# IntelliJ / Android Studio
+# ==============================
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# ==============================
+# VS Code
+# ==============================
+.vscode/
+
+# ==============================
+# Flutter / Dart
+# ==============================
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+.packages
+build/
+coverage/
+
+# Flutter documentation generated files
+**/doc/api/
+
+# iOS generated files
+**/ios/Flutter/.last_build_id
+
+# ==============================
+# Android generated builds
+# ==============================
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# ==============================
+# Flutter symbolication
+# ==============================
+app.*.symbols
+app.*.map.json
+
+# ==============================
+# Environment variables & secrets
+# ==============================
+.env
+.env.*
+!.env.example
+
+# ==============================
+# Firebase / Google secrets
+# ==============================
+google-services.json
+GoogleService-Info.plist
+
+# ==============================
+# Widget Preview
+# ==============================
+.widget_preview/
+
+# ==============================
+# Temporary files
+# ==============================
+*.tmp
+*.bak
+*.orig
