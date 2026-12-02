@@ -171,7 +171,7 @@ class ProfileTab extends StatelessWidget {
                   _ProfileActionTile(
                     icon: Icons.receipt_long_outlined,
                     title: 'Transaction History',
-                    subtitle: 'Review sandbox checks and statuses',
+                    subtitle: 'Review payment checks and statuses',
                     onTap: onOpenHistory,
                   ),
                   const Divider(height: 1, color: AppColors.cardBorder),

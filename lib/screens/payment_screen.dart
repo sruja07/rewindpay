@@ -4,6 +4,7 @@ import '../models/risk_analysis_result.dart';
 import '../models/risk_signal.dart';
 import '../services/dashboard_repository.dart';
 import '../services/payment_risk_engine.dart';
+import '../services/recipient_verification_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_text_field.dart';
 import '../widgets/gradient_button.dart';
@@ -38,6 +39,55 @@ class _PaymentScreenState extends State<PaymentScreen> {
   bool _reportedScamContext = false;
   bool _reportedRemoteAccess = false;
   bool _isSubmitting = false;
+  RecipientLookupStatus _lookupStatus = RecipientLookupStatus.idle;
+  VerifiedRecipient? _verifiedRecipient;
+  List<VerifiedRecipient> _matchedRecipients = const [];
+  String? _lookupError;
+
+  void _invalidateRecipientVerification() {
+    if (_verifiedRecipient != null ||
+        _lookupStatus != RecipientLookupStatus.idle ||
+        _lookupError != null) {
+      setState(() {
+        _verifiedRecipient = null;
+        _matchedRecipients = const [];
+        _lookupStatus = RecipientLookupStatus.idle;
+        _lookupError = null;
+      });
+    }
+  }
+
+  Future<void> _verifyRecipient() async {
+    final query = _recipientController.text.trim();
+    if (query.length < 2) {
+      setState(() {
+        _lookupStatus = RecipientLookupStatus.notFound;
+        _verifiedRecipient = null;
+        _matchedRecipients = const [];
+        _lookupError = null;
+      });
+      return;
+    }
+
+    setState(() {
+      _lookupStatus = RecipientLookupStatus.searching;
+      _verifiedRecipient = null;
+      _matchedRecipients = const [];
+      _lookupError = null;
+    });
+
+    final result = await RecipientVerificationService.lookup(query);
+    if (!mounted) return;
+    setState(() {
+      _lookupStatus = result.status;
+      _matchedRecipients = result.matches;
+      _verifiedRecipient = result.status == RecipientLookupStatus.verified &&
+              result.matches.isNotEmpty
+          ? result.matches.first
+          : null;
+      _lookupError = result.errorMessage;
+    });
+  }
 
   static const List<String> _quickPurposes = [
     'Coffee & Snacks',
@@ -87,7 +137,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       return 'Enter a valid amount in ₹';
     }
     if (parsed > 500000) {
-      return 'Sandbox limit is ₹5,00,000';
+      return 'Transaction limit is ₹5,00,000';
     }
     return null;
   }
@@ -103,11 +153,49 @@ class _PaymentScreenState extends State<PaymentScreen> {
     if (_isSubmitting) return;
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
+
+    if (_verifiedRecipient == null) {
+      await _verifyRecipient();
+      if (!mounted) return;
+      if (_verifiedRecipient == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _lookupError ??
+                  'Recipient not found. Please verify a registered RewindPay user.',
+            ),
+            backgroundColor: AppColors.dangerRed,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+        return;
+      }
+    }
+
     setState(() => _isSubmitting = true);
 
     final recipient = _recipientController.text.trim();
     final amount = int.parse(_amountController.text.replaceAll(',', '').trim());
     final purpose = _purposeController.text.trim();
+
+    final availableBalance = widget._repository.profile.value.sandboxBalance;
+    if (amount > availableBalance) {
+      setState(() => _isSubmitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Insufficient RewindPay balance. Your payment could not be completed.',
+          ),
+          backgroundColor: AppColors.dangerRed,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+      return;
+    }
 
     final request = PaymentRiskRequest(
       recipient: recipient,
@@ -148,7 +236,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final actionLabel = switch (outcome) {
       PaymentSafetyOutcome.cancelled => 'Cancelled',
       PaymentSafetyOutcome.held => 'Safety Hold',
-      PaymentSafetyOutcome.confirmed => 'Confirmed (Sandbox)',
+      PaymentSafetyOutcome.confirmed => 'Confirmed',
     };
 
     final tx = PaymentTransaction(
@@ -156,11 +244,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
       recipient: recipient,
       upiId: recipient.contains('@')
           ? recipient
-          : '${recipient.toLowerCase().replaceAll(' ', '')}@sandbox',
+          : '${recipient.toLowerCase().replaceAll(' ', '')}@rewindpay',
       amountInr: amount,
       dateLabel: outcome == PaymentSafetyOutcome.held
           ? 'On Safety Hold'
-          : 'Just now (Sandbox)',
+          : 'Just now',
       purpose: purpose,
       status: status,
       timestamp: analysis.analyzedAt,
@@ -181,10 +269,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
       SnackBar(
         content: Text(
           outcome == PaymentSafetyOutcome.cancelled
-              ? 'Sandbox payment to $recipient cancelled.'
+              ? 'Payment to $recipient cancelled.'
               : outcome == PaymentSafetyOutcome.held
                   ? 'Payment placed on Safety Hold (Score: ${analysis.score}/100).'
-                  : 'Sandbox payment recorded as ${status.label} (Score: ${analysis.score}/100).',
+                  : 'Payment recorded as ${status.label} (Score: ${analysis.score}/100).',
         ),
         backgroundColor: outcome == PaymentSafetyOutcome.confirmed
             ? AppColors.safeGreen
@@ -244,7 +332,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Sandbox Mode — Simulated pre-payment check. No real bank or UPI transfer is executed.',
+                          'Pre-payment safety check. No real bank or UPI transfer is executed.',
                           style: TextStyle(
                             color: AppColors.text,
                             fontSize: 12.5,
@@ -258,12 +346,92 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 const SizedBox(height: 22),
                 AuthTextField(
                   controller: _recipientController,
-                  label: 'Recipient name or UPI ID',
-                  hintText: 'e.g. Rahul or shop@okaxis',
+                  label: 'Recipient name, email, or phone',
+                  hintText: 'Enter registered RewindPay user',
                   icon: Icons.person_outline,
                   validator: _validateRecipient,
                   textInputAction: TextInputAction.next,
+                  onChanged: (_) => _invalidateRecipientVerification(),
                 ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    TextButton.icon(
+                      onPressed:
+                          _lookupStatus == RecipientLookupStatus.searching
+                              ? null
+                              : _verifyRecipient,
+                      icon: const Icon(Icons.verified_user_outlined, size: 18),
+                      label: Text(
+                        _lookupStatus == RecipientLookupStatus.searching
+                            ? 'Verifying...'
+                            : 'Verify Recipient',
+                      ),
+                    ),
+                    const Spacer(),
+                    if (_verifiedRecipient != null)
+                      Text(
+                        'Verified: ${_verifiedRecipient!.fullName} (${_verifiedRecipient!.maskedIdentifier})',
+                        style: const TextStyle(
+                          color: AppColors.safeGreen,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                  ],
+                ),
+                if (_lookupStatus == RecipientLookupStatus.notFound)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Recipient not found. This person is not registered with RewindPay.',
+                      style: TextStyle(
+                        color: AppColors.dangerRed,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  )
+                else if (_lookupStatus == RecipientLookupStatus.error &&
+                    _lookupError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      _lookupError!,
+                      style: const TextStyle(
+                        color: AppColors.dangerRed,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  )
+                else if (_lookupStatus ==
+                    RecipientLookupStatus.multipleMatches) ...[
+                  const Text(
+                    'Multiple registered users found. Select recipient:',
+                    style: TextStyle(
+                      color: AppColors.secondaryText,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    children: _matchedRecipients
+                        .map(
+                          (m) => ChoiceChip(
+                            label: Text('${m.fullName} (${m.maskedIdentifier})'),
+                            selected: _verifiedRecipient?.userId == m.userId,
+                            onSelected: (_) => setState(() {
+                              _verifiedRecipient = m;
+                              _lookupStatus = RecipientLookupStatus.verified;
+                            }),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
                 const SizedBox(height: 18),
                 AuthTextField(
                   controller: _amountController,
@@ -314,7 +482,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     size: 18,
                     color: Colors.white,
                   ),
-                  onPressed: _handleContinue,
+                  onPressed: _isSubmitting ? null : _handleContinue,
                 ),
               ],
             ),

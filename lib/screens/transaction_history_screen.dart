@@ -68,7 +68,7 @@ class _TransactionHistoryViewState extends State<TransactionHistoryView> {
                   SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Sample sandbox transactions shown for safety review demos.',
+                      'Your RewindPay payment and safety review history.',
                       style: TextStyle(
                         color: AppColors.text,
                         fontSize: 12.5,

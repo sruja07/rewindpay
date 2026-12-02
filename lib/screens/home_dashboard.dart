@@ -38,6 +38,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
     if (widget.userLabel != null) {
       widget._repository.configureUser(widget.userLabel);
     }
+    if (widget._repository is MockDashboardRepository) {
+      final repo = widget._repository as MockDashboardRepository;
+      repo.syncWalletFromSupabase();
+      repo.syncTransactionsFromSupabase();
+    }
   }
 
   void _openPaymentScreen() {

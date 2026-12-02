@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
+import '../core/services/supabase_service.dart';
 import '../models/dashboard_models.dart';
+import 'transaction_service.dart';
+import 'wallet_service.dart';
 
 /// Abstraction for dashboard data so mock data can be replaced with
 /// FastAPI / Supabase / Gemini API calls without rewriting UI widgets.
@@ -44,7 +47,7 @@ class MockDashboardRepository implements DashboardRepository {
   static UserProfileState _defaultProfile() => const UserProfileState(
         displayName: 'User',
         accountHandle: '',
-        sandboxBalance: 0.0,
+        sandboxBalance: 200.0,
       );
 
   static List<PaymentTransaction> _initialTransactions() => const [];
@@ -148,9 +151,35 @@ class MockDashboardRepository implements DashboardRepository {
     );
   }
 
+  Future<WalletFetchResult> syncWalletFromSupabase() async {
+    final res = await WalletService.fetchCurrentWallet();
+    if (res.status == WalletFetchStatus.loaded && res.balance != null) {
+      _profile.value = _profile.value.copyWith(sandboxBalance: res.balance);
+    }
+    return res;
+  }
+
+  Future<void> syncTransactionsFromSupabase() async {
+    if (SupabaseService.instance.client?.auth.currentUser == null) return;
+    final remote = await TransactionService.fetchTransactions();
+    _transactions.value = remote;
+  }
+
   @override
   void addSandboxTransaction(PaymentTransaction transaction) {
     _transactions.value = [transaction, ..._transactions.value];
+    if (SupabaseService.instance.client?.auth.currentUser != null) {
+      final dbStatus = transaction.isOnSafetyHold
+          ? 'safety_hold'
+          : (transaction.status == TransactionRiskStatus.cancelled
+              ? 'cancelled'
+              : 'simulated_success');
+      TransactionService.recordTransaction(
+        transaction: transaction,
+        paymentSource: transaction.qrVerificationSummary != null ? 'qr' : 'manual',
+        dbStatus: dbStatus,
+      ).catchError((_) {});
+    }
   }
 
   @override

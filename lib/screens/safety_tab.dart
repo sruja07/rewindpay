@@ -66,7 +66,7 @@ class SafetyTab extends StatelessWidget {
                       ),
                     ),
                     subtitle: const Text(
-                      'Check sandbox payments before confirming',
+                      'Check payments before confirming',
                       style: TextStyle(
                         color: AppColors.secondaryText,
                         fontSize: 12.5,

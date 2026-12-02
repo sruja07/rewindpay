@@ -199,7 +199,7 @@ class _PasswordVerificationView extends StatelessWidget {
                       ),
                       SizedBox(height: 4),
                       Text(
-                        'For your privacy, enter your account password to view your RewindPay sandbox virtual balance.',
+                        'For your privacy, enter your account password to view your RewindPay balance.',
                         style: TextStyle(
                           color: AppColors.text,
                           fontSize: 13,
@@ -384,7 +384,7 @@ class _VerifiedBalanceView extends StatelessWidget {
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: const Text(
-                      'RewindPay Sandbox',
+                      'RewindPay Wallet',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 11.5,
@@ -446,7 +446,7 @@ class _VerifiedBalanceView extends StatelessWidget {
               SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'This is a simulated balance for RewindPay Sandbox testing and is not a real bank balance. Completed sandbox payments update this amount automatically.',
+                  'This balance is fetched from your RewindPay wallet in Supabase.',
                   style: TextStyle(
                     color: AppColors.text,
                     fontSize: 12.5,

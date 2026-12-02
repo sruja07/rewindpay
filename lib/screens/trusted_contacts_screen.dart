@@ -41,7 +41,7 @@ class _TrustedContactsScreenState extends State<TrustedContactsScreen> {
     if (mounted && added == true) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Trusted contact added (sandbox).'),
+          content: const Text('Trusted contact added.'),
           backgroundColor: AppColors.safeGreen,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
